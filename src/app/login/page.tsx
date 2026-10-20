@@ -2,24 +2,32 @@
 
 import { useActionState } from "react";
 import { login } from "../actions";
+import { Button, Card, inputCls } from "@/components/ui";
 
 export default function LoginPage() {
   const [error, action, pending] = useActionState(login, null);
   return (
-    <main style={{ maxWidth: 360 }}>
-      <h1>ログイン</h1>
-      <form action={action} className="panel">
-        <p>
-          <input name="username" type="text" placeholder="ユーザー名" autoComplete="username" required />
-        </p>
-        <p>
-          <input name="password" type="password" placeholder="パスワード" autoComplete="current-password" required />
-        </p>
-        {error && <p className="error">{error}</p>}
-        <button className="btn" disabled={pending}>
-          {pending ? "確認中…" : "ログイン"}
-        </button>
-      </form>
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
+      <div className="mb-6 text-center">
+        <div className="text-2xl font-bold text-accent">Power Number</div>
+        <p className="mt-1 text-sm text-muted">パワーナンバー暗記アプリ</p>
+      </div>
+      <Card>
+        <form action={action} className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1 text-sm text-muted">
+            ユーザー名
+            <input name="username" type="text" autoComplete="username" required className={inputCls} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-muted">
+            パスワード
+            <input name="password" type="password" autoComplete="current-password" required className={inputCls} />
+          </label>
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <Button type="submit" variant="primary" disabled={pending} className="mt-1">
+            {pending ? "確認中…" : "ログイン"}
+          </Button>
+        </form>
+      </Card>
     </main>
   );
 }

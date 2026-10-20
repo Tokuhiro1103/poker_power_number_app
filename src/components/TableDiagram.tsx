@@ -8,8 +8,8 @@ export default function TableDiagram({ seats, heroIndex }: { seats: Seat[]; hero
   const rx = 115;
   const ry = 62;
   return (
-    <svg viewBox="0 0 300 180" role="img" aria-label="テーブル図" style={{ width: "100%", maxWidth: 420 }}>
-      <ellipse cx={cx} cy={cy} rx={rx - 10} ry={ry - 8} fill="#1f6b3a" stroke="#14452a" strokeWidth={3} />
+    <svg viewBox="0 0 300 180" role="img" aria-label="テーブル図" className="mx-auto w-full max-w-md">
+      <ellipse cx={cx} cy={cy} rx={rx - 10} ry={ry - 8} fill="#1a212c" stroke="#222b38" strokeWidth={3} />
       {seats.map((s, i) => {
         // BB at the bottom, action order running clockwise towards it
         const angle = Math.PI / 2 + ((i - (n - 1)) * 2 * Math.PI) / n;
@@ -23,11 +23,11 @@ export default function TableDiagram({ seats, heroIndex }: { seats: Seat[]; hero
               cx={x}
               cy={y}
               r={17}
-              fill={hero ? "#facc15" : behind ? "#93c5fd" : "#6b7280"}
-              stroke={hero ? "#111" : "none"}
+              fill={hero ? "#5eead4" : behind ? "#7dd3fc" : "#3a4556"}
+              stroke={hero ? "#fff" : "none"}
               strokeWidth={2}
             />
-            <text x={x} y={y + 4} textAnchor="middle" fontSize={10} fontWeight={700} fill="#111">
+            <text x={x} y={y + 4} textAnchor="middle" fontSize={10} fontWeight={700} fill={hero || behind ? "#0b0e14" : "#8b95a5"}>
               {s.name === "BTN/SB" ? "BTN" : s.name}
             </text>
           </g>

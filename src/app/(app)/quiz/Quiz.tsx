@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { recordAnswer } from "../actions";
-import HandCell from "@/components/HandCell";
+import { recordAnswer } from "@/app/actions";
+import HandCell, { HandGrid } from "@/components/HandCell";
 import TableDiagram from "@/components/TableDiagram";
+import { Button, Card, Segmented, inputCls } from "@/components/ui";
 import { GRID } from "@/lib/hands";
 import type { QuizSettings } from "@/lib/model";
 import {
@@ -20,8 +21,8 @@ import {
 type Result = { given: string; ok: boolean; timeout: boolean; picked: string[] };
 type Mode = Format | "review";
 
-const NEUTRAL = "#d1d5db";
-const PICKED = "#93c5fd";
+const NEUTRAL = "#3a4556";
+const PICKED = "#5eead4";
 const GOOD = "#4caf50";
 const BAD = "#e5484d";
 
@@ -38,6 +39,8 @@ export default function Quiz({
   review?: Question[];
 }) {
   const [mode, setMode] = useState<Mode | null>(review ? "review" : null);
+  /** per-session switch; starts from the saved setting */
+  const [timed, setTimed] = useState(settings.timeLimitEnabled);
   const [q, setQ] = useState<Question | null>(null);
   const [finished, setFinished] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -52,7 +55,7 @@ export default function Quiz({
   const retry = useRef<{ hand: string; at: number }[]>([]);
   const doneCount = useRef(0);
 
-  const limitFor = (f: Format) => (settings.timeLimitEnabled && settings.seconds[f] > 0 ? settings.seconds[f] : null);
+  const limitFor = (f: Format) => (timed && settings.seconds[f] > 0 ? settings.seconds[f] : null);
   const limit = q ? limitFor(q.format) : null;
 
   const next = useCallback(
@@ -80,7 +83,7 @@ export default function Quiz({
       setTimeout(() => inputRef.current?.focus(), 0);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [values, settings, due, review],
+    [values, settings, due, review, timed],
   );
 
   const judge = (given: string, chosen: string[]): boolean => {
@@ -161,27 +164,28 @@ export default function Quiz({
   if (!mode) {
     return (
       <>
-        <p className="muted">
-          出題スタック {settings.stackMin}〜{settings.stackMax}bb /{" "}
-          {settings.timeLimitEnabled ? "制限時間あり" : "制限時間なし"}（設定で変更できます）
-          {due.length > 0 && ` / 復習期限のハンド ${due.length}個を優先して出題`}
-        </p>
-        <div className="menu">
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <TimerToggle timed={timed} onChange={setTimed} />
+          <p className="text-sm text-muted">
+            出題スタック {settings.stackMin}〜{settings.stackMax}bb（秒数などは設定で変更できます）
+            {due.length > 0 && ` / 復習期限のハンド ${due.length}個を優先して出題`}
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {FORMATS.map((f) => (
-            <a
+            <button
               key={f}
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
+              type="button"
+              onClick={() => {
                 setMode(f);
                 setStats({ done: 0, ok: 0, streak: 0 });
                 next(f);
               }}
+              className="rounded-2xl border border-line bg-surface p-4 text-left transition hover:border-accent/60"
             >
-              <strong>{FORMAT_INFO[f].label}</strong>
-              <br />
-              <span className="muted">{FORMAT_INFO[f].desc}</span>
-            </a>
+              <div className="font-semibold">{FORMAT_INFO[f].label}</div>
+              <div className="mt-1 text-sm text-muted">{FORMAT_INFO[f].desc}</div>
+            </button>
           ))}
         </div>
       </>
@@ -190,27 +194,32 @@ export default function Quiz({
 
   if (finished) {
     return (
-      <div className="panel">
-        <div className="big">{review?.length ? "復習完了" : "復習する問題はありません"}</div>
-        <p className="muted">
-          {stats.done > 0 && `${stats.ok}/${stats.done} 正解`}
-        </p>
-      </div>
+      <Card className="max-w-md">
+        <div className="text-xl font-bold">{review?.length ? "復習完了" : "復習する問題はありません"}</div>
+        {stats.done > 0 && (
+          <p className="mt-1 text-sm text-muted">
+            {stats.ok}/{stats.done} 正解
+          </p>
+        )}
+      </Card>
     );
   }
 
   if (!q) {
     return (
-      <>
-        <p className="error">条件に合う入力済みハンドがありません。表の編集か設定を見直してください。</p>
-        <button className="btn ghost" onClick={() => setMode(null)}>戻る</button>
-      </>
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-danger">条件に合う入力済みハンドがありません。表の編集か設定を見直してください。</p>
+        <Button onClick={() => setMode(null)}>戻る</Button>
+      </div>
     );
   }
 
   const hero = q.seats[q.heroIndex];
   const gridFormat = q.format === "lv4" || q.format === "lv5";
-  const truth = gridFormat && result ? new Set(q.format === "lv4" ? weakestShoves(values, q.threshold) : shoveSet(values, q.threshold)) : null;
+  const truth =
+    gridFormat && result
+      ? new Set(q.format === "lv4" ? weakestShoves(values, q.threshold) : shoveSet(values, q.threshold))
+      : null;
 
   const togglePick = (h: string) => {
     if (result || values[h] === undefined) return;
@@ -224,49 +233,53 @@ export default function Quiz({
   };
 
   return (
-    <>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        {review ? <span /> : <button className="btn ghost" onClick={() => setMode(null)}>やめる</button>}
-        <span className="muted">
+    <div className="flex max-w-2xl flex-col gap-4">
+      <div className="flex items-center justify-between gap-3 text-sm text-muted">
+        {review ? <TimerToggle timed={timed} onChange={setTimed} /> : <Button onClick={() => setMode(null)}>やめる</Button>}
+        <span>
           {FORMAT_INFO[q.format].label} · {stats.ok}/{stats.done} 正解 · 連続 {stats.streak}
         </span>
       </div>
 
       {limit !== null && (
-        <div className="timer">
-          <div style={{ width: `${Math.max(0, ((left ?? 0) / limit) * 100)}%` }} />
+        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+          <div
+            className="h-full bg-accent transition-[width] duration-100 ease-linear"
+            style={{ width: `${Math.max(0, ((left ?? 0) / limit) * 100)}%` }}
+          />
         </div>
       )}
 
-      <div className="panel">
+      <Card>
         {q.format === "lv1" && (
-          <div className="big">
-            {q.hand} <span className="muted">のパワーナンバーは？</span>
+          <div className="text-3xl font-bold">
+            {q.hand} <span className="text-base font-normal text-muted">のパワーナンバーは？</span>
           </div>
         )}
         {q.format === "lv2" && (
-          <div className="big">
-            {q.stackBb}bb · {q.ante ? "アンティあり" : "アンティなし"} <span className="muted">のMは？</span>
+          <div className="text-3xl font-bold">
+            {q.stackBb}bb · {q.ante ? "アンティあり" : "アンティなし"}{" "}
+            <span className="text-base font-normal text-muted">のMは？</span>
           </div>
         )}
         {q.format !== "lv1" && q.format !== "lv2" && (
-          <>
-            {q.format === "lv3" && <div className="big">{q.hand}</div>}
-            {q.format === "lv4" && <div className="big">オールインできる最弱のハンドは？</div>}
-            {q.format === "lv5" && <div className="big">オールインできるハンドを全部選ぶ</div>}
-            <div>
+          <div className="flex flex-col gap-3">
+            {q.format === "lv3" && <div className="text-3xl font-bold">{q.hand}</div>}
+            {q.format === "lv4" && <div className="text-xl font-bold">オールインできる最弱のハンドは？</div>}
+            {q.format === "lv5" && <div className="text-xl font-bold">オールインできるハンドを全部選ぶ</div>}
+            <div className="text-sm">
               {q.stackBb}bb · {q.ante ? "アンティあり" : "アンティなし"} · {q.seated}人着席 · 自分は
-              <strong> {hero.name}</strong>（前は全員フォールド）
+              <strong className="text-accent"> {hero.name}</strong>（前は全員フォールド）
             </div>
             <TableDiagram seats={q.seats} heroIndex={q.heroIndex} />
-            <div className="muted">黄: 自分 / 青: 後ろ / 灰: フォールド済み</div>
-          </>
+            <div className="text-xs text-muted">ミント: 自分 / 水色: 後ろ / 灰: フォールド済み</div>
+          </div>
         )}
-      </div>
+      </Card>
 
       {gridFormat && (
         <>
-          <div className="grid">
+          <HandGrid>
             {GRID.flat().map((h) => {
               const filled = values[h] !== undefined;
               let color = NEUTRAL;
@@ -281,25 +294,26 @@ export default function Quiz({
                   hand={h}
                   value={result ? values[h] : undefined}
                   color={color}
-                  className={`${filled ? "" : "dim"} ${picked.has(h) && !result ? "sel" : ""}`}
+                  dim={!filled}
+                  sel={picked.has(h) && !result}
                   onClick={() => togglePick(h)}
                 />
               );
             })}
-          </div>
+          </HandGrid>
           {!result && (
-            <p>
-              <button className="btn" disabled={picked.size === 0} onClick={() => answer("grid")}>
+            <div>
+              <Button variant="primary" disabled={picked.size === 0} onClick={() => answer("grid")}>
                 回答（{picked.size}個選択）
-              </button>
-            </p>
+              </Button>
+            </div>
           )}
         </>
       )}
 
       {!result && (q.format === "lv1" || q.format === "lv2") && (
         <form
-          className="row"
+          className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (input !== "") answer(String(Number(input)));
@@ -312,37 +326,59 @@ export default function Quiz({
             min={0}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            style={{ width: 140 }}
+            className={`${inputCls} max-w-40 text-lg`}
             autoFocus
           />
-          <button className="btn" disabled={input === ""}>回答</button>
+          <Button type="submit" variant="primary" disabled={input === ""}>
+            回答
+          </Button>
         </form>
       )}
 
       {!result && q.format === "lv3" && (
-        <div className="row">
-          <button className="btn big-btn" onClick={() => answer("allin")}>オールイン</button>
-          <button className="btn ghost big-btn" onClick={() => answer("fold")}>フォールド</button>
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="primary" size="lg" onClick={() => answer("allin")}>
+            オールイン
+          </Button>
+          <Button size="lg" onClick={() => answer("fold")}>
+            フォールド
+          </Button>
         </div>
       )}
 
       {result && (
-        <div className="panel">
-          <div className={result.ok ? "ok big" : "error big"}>
+        <Card className={result.ok ? "border-ok/50" : "border-danger/50"}>
+          <div className={`text-2xl font-bold ${result.ok ? "text-ok" : "text-danger"}`}>
             {result.ok ? "正解" : result.timeout ? "時間切れ" : "不正解"}
           </div>
           {!result.ok && !result.timeout && !gridFormat && (
-            <div>
+            <div className="mt-1 text-sm text-muted">
               あなたの回答: {q.format === "lv3" ? (result.given === "allin" ? "オールイン" : "フォールド") : result.given}
             </div>
           )}
-          {gridFormat && (
-            <div className="muted">緑: 正解のハンド / 赤: 選んだが誤り</div>
-          )}
-          <p>{explain(q, values)}</p>
-          <button className="btn" onClick={() => next(mode)}>次の問題（Enter）</button>
-        </div>
+          {gridFormat && <div className="mt-1 text-xs text-muted">緑: 正解のハンド / 赤: 選んだが誤り</div>}
+          <p className="my-3 text-sm leading-relaxed">{explain(q, values)}</p>
+          <Button variant="primary" onClick={() => next(mode)}>
+            次の問題（Enter）
+          </Button>
+        </Card>
       )}
-    </>
+    </div>
+  );
+}
+
+function TimerToggle({ timed, onChange }: { timed: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center gap-2 text-sm text-muted">
+      制限時間
+      <Segmented
+        value={timed ? "on" : "off"}
+        onChange={(v) => onChange(v === "on")}
+        options={[
+          { id: "on", label: "あり" },
+          { id: "off", label: "なし" },
+        ]}
+      />
+    </div>
   );
 }

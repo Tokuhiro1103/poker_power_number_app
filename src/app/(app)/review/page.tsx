@@ -1,4 +1,4 @@
-import Nav from "@/components/Nav";
+import { PageTitle } from "@/components/ui";
 import { loadQuizSettings, loadTableState, loadWrongSituations } from "@/lib/data";
 import { rebuildQuestion, shuffle, type Question } from "@/lib/quiz";
 import Quiz from "../quiz/Quiz";
@@ -11,16 +11,13 @@ export default async function ReviewPage() {
     loadQuizSettings(),
     loadWrongSituations(),
   ]);
-  const questions = shuffle(wrong
-    .map((w) => rebuildQuestion(w, values))
-    .filter((x): x is Question => x !== null),
+  const questions = shuffle(
+    wrong.map((w) => rebuildQuestion(w, values)).filter((x): x is Question => x !== null),
   );
   return (
-    <main>
-      <Nav />
-      <h1>復習</h1>
-      <p className="muted">最近間違えて、まだ正解し直していない問題です（{questions.length}問）。</p>
+    <>
+      <PageTitle sub={`最近間違えて、まだ正解し直していない問題です（${questions.length}問）`}>復習</PageTitle>
       <Quiz values={values} settings={settings} due={[]} review={questions} />
-    </main>
+    </>
   );
 }

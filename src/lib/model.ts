@@ -10,7 +10,7 @@ export const DEFAULT_BANDS: BandConfig = {
     { min: 5, color: "#f28c28" },
   ],
   belowColor: "#e5484d",
-  emptyColor: "#9aa0a6",
+  emptyColor: "#3a4556",
 };
 
 export type QuizSettings = {

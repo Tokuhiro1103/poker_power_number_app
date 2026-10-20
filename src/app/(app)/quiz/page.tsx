@@ -1,4 +1,4 @@
-import Nav from "@/components/Nav";
+import { PageTitle } from "@/components/ui";
 import { loadDueHands, loadQuizSettings, loadTableState } from "@/lib/data";
 import Quiz from "./Quiz";
 
@@ -11,10 +11,9 @@ export default async function QuizPage() {
     loadDueHands(),
   ]);
   return (
-    <main>
-      <Nav />
-      <h1>クイズ</h1>
+    <>
+      <PageTitle>クイズ</PageTitle>
       <Quiz values={values} settings={settings} due={due} />
-    </main>
+    </>
   );
 }
